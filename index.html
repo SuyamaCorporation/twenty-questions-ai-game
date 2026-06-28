@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>20の質問 AI 対戦</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gray-900 text-white p-4">
+<div class="max-w-2xl mx-auto">
+  <h1 class="text-3xl font-bold text-center mb-1">20の質問 AI 対戦</h1>
+  <p class="text-gray-400 text-center text-sm mb-6">AIが秘密のアイテムを選んだ。Yes/No質問で当てよう！</p>
+
+  <div id="gameArea">
+    <div class="bg-gray-800 rounded-xl p-6 mb-4 text-center">
+      <p class="text-2xl font-bold mb-2">残り質問数: <span id="remaining" class="text-yellow-400">20</span></p>
+      <div class="flex justify-center gap-4 text-sm text-gray-400">
+        <span>カテゴリ: <span id="category" class="text-blue-400">-</span></span>
+        <span>スコア: <span id="score" class="text-green-400">0</span>pt</span>
+      </div>
+    </div>
+
+    <div id="startArea" class="text-center mb-4">
+      <button onclick="startGame()" class="px-8 py-3 bg-green-600 hover:bg-green-500 rounded-xl font-bold text-lg transition" aria-label="ゲームを開始">ゲーム開始</button>
+    </div>
+
+    <div id="questionArea" class="hidden mb-4">
+      <div class="flex gap-2">
+        <input type="text" id="qInput" placeholder="質問を入力してください（例：生き物ですか？）"
+          class="flex-1 bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+          aria-label="質問入力">
+        <button onclick="askQuestion()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg transition" aria-label="質問を送信">質問</button>
+      </div>
+      <div class="flex gap-2 mt-2 flex-wrap">
+        <button onclick="guessAnswer()" class="px-3 py-1 bg-purple-700 hover:bg-purple-600 rounded text-sm transition" aria-label="答えを当てる">答えを当てる</button>
+        <button onclick="giveUp()" class="px-3 py-1 bg-red-800 hover:bg-red-700 rounded text-sm transition" aria-label="降参">降参（正解を見る）</button>
+      </div>
+    </div>
+
+    <div id="log" class="space-y-2 mb-4 max-h-72 overflow-y-auto"></div>
+
+    <div id="resultArea" class="hidden bg-gray-800 rounded-xl p-6 text-center mb-4">
+      <p id="resultMsg" class="text-2xl font-bold mb-2"></p>
+      <p id="answerReveal" class="text-gray-300 mb-4"></p>
+      <button onclick="startGame()" class="px-6 py-2 bg-green-600 hover:bg-green-500 rounded-lg transition" aria-label="もう一度プレイ">もう一度</button>
+    </div>
+  </div>
+
+  <div class="bg-gray-800 rounded-xl p-4 mt-4">
+    <h2 class="font-bold mb-2">ゲーム履歴</h2>
+    <div id="history" class="text-sm text-gray-400 space-y-1"></div>
+    <p id="noHistory" class="text-sm text-gray-500">まだ記録がありません</p>
+  </div>
+</div>
+
+<script>
+const ITEMS = {
+  動物: [
+    { name:'ライオン', attrs:{ 生き物:1, 動物:1, 植物:0, 道具:0, 乗り物:0, 哺乳類:1, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:1, 草食:0, 日本在住:0, 空を飛べる:0, 水に住む:0, 四本足:1, ペット:0, 大きい:1, 小さい:0, かわいい:1, 危険:1, 有名:1 } },
+    { name:'ペンギン', attrs:{ 生き物:1, 動物:1, 植物:0, 道具:0, 乗り物:0, 哺乳類:0, 鳥類:1, 魚類:0, 虫:0, 野生:1, 肉食:1, 草食:0, 日本在住:0, 空を飛べる:0, 水に住む:1, 四本足:0, ペット:0, 大きい:0, 小さい:0, かわいい:1, 危険:0, 有名:1 } },
+    { name:'イルカ', attrs:{ 生き物:1, 動物:1, 植物:0, 道具:0, 乗り物:0, 哺乳類:1, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:1, 草食:0, 日本在住:0, 空を飛べる:0, 水に住む:1, 四本足:0, ペット:0, 大きい:1, 小さい:0, かわいい:1, 危険:0, 有名:1 } },
+    { name:'パンダ', attrs:{ 生き物:1, 動物:1, 植物:0, 道具:0, 乗り物:0, 哺乳類:1, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:0, 草食:1, 日本在住:0, 空を飛べる:0, 水に住む:0, 四本足:1, ペット:0, 大きい:1, 小さい:0, かわいい:1, 危険:0, 有名:1 } },
+    { name:'ネコ', attrs:{ 生き物:1, 動物:1, 植物:0, 道具:0, 乗り物:0, 哺乳類:1, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:1, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:1, ペット:1, 大きい:0, 小さい:1, かわいい:1, 危険:0, 有名:1 } },
+    { name:'タコ', attrs:{ 生き物:1, 動物:1, 植物:0, 道具:0, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:1, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:1, 四本足:0, ペット:0, 大きい:0, 小さい:0, かわいい:0, 危険:0, 有名:1 } },
+    { name:'ウサギ', attrs:{ 生き物:1, 動物:1, 植物:0, 道具:0, 乗り物:0, 哺乳類:1, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:0, 草食:1, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:1, ペット:1, 大きい:0, 小さい:1, かわいい:1, 危険:0, 有名:1 } },
+    { name:'ワシ', attrs:{ 生き物:1, 動物:1, 植物:0, 道具:0, 乗り物:0, 哺乳類:0, 鳥類:1, 魚類:0, 虫:0, 野生:1, 肉食:1, 草食:0, 日本在住:1, 空を飛べる:1, 水に住む:0, 四本足:0, ペット:0, 大きい:1, 小さい:0, かわいい:0, 危険:1, 有名:1 } },
+  ],
+  植物: [
+    { name:'桜', attrs:{ 生き物:1, 動物:0, 植物:1, 道具:0, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:0, 大きい:1, 小さい:0, かわいい:1, 危険:0, 有名:1 } },
+    { name:'サボテン', attrs:{ 生き物:1, 動物:0, 植物:1, 道具:0, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:0, 草食:0, 日本在住:0, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:1, 大きい:0, 小さい:1, かわいい:1, 危険:0, 有名:1 } },
+    { name:'バラ', attrs:{ 生き物:1, 動物:0, 植物:1, 道具:0, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:0, 大きい:0, 小さい:1, かわいい:1, 危険:0, 有名:1 } },
+    { name:'ヒマワリ', attrs:{ 生き物:1, 動物:0, 植物:1, 道具:0, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:0, 大きい:0, 小さい:0, かわいい:1, 危険:0, 有名:1 } },
+    { name:'マングローブ', attrs:{ 生き物:1, 動物:0, 植物:1, 道具:0, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:1, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:1, 四本足:0, ペット:0, 大きい:1, 小さい:0, かわいい:0, 危険:0, 有名:0 } },
+  ],
+  道具: [
+    { name:'はさみ', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:1, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:0, 大きい:0, 小さい:1, かわいい:0, 危険:1, 有名:1 } },
+    { name:'望遠鏡', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:1, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:0, 大きい:0, 小さい:0, かわいい:0, 危険:0, 有名:1 } },
+    { name:'鍵', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:1, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:0, 大きい:0, 小さい:1, かわいい:0, 危険:0, 有名:1 } },
+    { name:'カメラ', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:1, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:0, 大きい:0, 小さい:0, かわいい:0, 危険:0, 有名:1 } },
+    { name:'コンパス', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:1, 乗り物:0, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:0, 大きい:0, 小さい:1, かわいい:0, 危険:0, 有名:1 } },
+  ],
+  乗り物: [
+    { name:'飛行機', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:0, 乗り物:1, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:1, 水に住む:0, 四本足:0, ペット:0, 大きい:1, 小さい:0, かわいい:0, 危険:0, 有名:1 } },
+    { name:'自転車', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:0, 乗り物:1, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:0, 水に住む:0, 四本足:0, ペット:0, 大きい:0, 小さい:0, かわいい:0, 危険:0, 有名:1 } },
+    { name:'潜水艦', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:0, 乗り物:1, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:0, 空を飛べる:0, 水に住む:1, 四本足:0, ペット:0, 大きい:1, 小さい:0, かわいい:0, 危険:0, 有名:1 } },
+    { name:'ロケット', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:0, 乗り物:1, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:0, 空を飛べる:1, 水に住む:0, 四本足:0, ペット:0, 大きい:1, 小さい:0, かわいい:0, 危険:1, 有名:1 } },
+    { name:'ヘリコプター', attrs:{ 生き物:0, 動物:0, 植物:0, 道具:0, 乗り物:1, 哺乳類:0, 鳥類:0, 魚類:0, 虫:0, 野生:0, 肉食:0, 草食:0, 日本在住:1, 空を飛べる:1, 水に住む:0, 四本足:0, ペット:0, 大きい:1, 小さい:0, かわいい:0, 危険:0, 有名:1 } },
+  ]
+};
+
+const KEY_WORDS = {
+  '生き物': ['生き物','生物','いきもの','生きて'],
+  '動物': ['動物','けもの','獣'],
+  '植物': ['植物','草','木','花','木'],
+  '道具': ['道具','工具','器具','用具','ツール'],
+  '乗り物': ['乗り物','のりもの','車両','輸送'],
+  '哺乳類': ['哺乳','ほにゅう','ほ乳'],
+  '鳥類': ['鳥','とり','羽'],
+  '魚類': ['魚','さかな','うお'],
+  '虫': ['虫','昆虫','こんちゅう'],
+  '野生': ['野生','自然','やせい'],
+  '肉食': ['肉食','肉を食','にくしょく'],
+  '草食': ['草食','草を食','植物を食'],
+  '日本在住': ['日本','にほん','ニホン','国内'],
+  '空を飛べる': ['飛べる','空','そら','飛ぶ','飛行'],
+  '水に住む': ['水','うみ','海','川','池','湖','水中','水棲'],
+  '四本足': ['四本足','四つ足','4本足','4本の足','四本の足'],
+  'ペット': ['ペット','飼','かわ'],
+  '大きい': ['大きい','おおきい','でかい','大型'],
+  '小さい': ['小さい','ちいさい','小型','ミニ'],
+  'かわいい': ['かわいい','可愛'],
+  '危険': ['危険','危ない','強い','怖'],
+  '有名': ['有名','知っ','人気'],
+};
+
+let secret = null;
+let questionsLeft = 20;
+let gameStarted = false;
+let history = JSON.parse(localStorage.getItem('20q_history') || '[]');
+let currentScore = 0;
+
+function startGame() {
+  const cats = Object.keys(ITEMS);
+  const cat = cats[Math.floor(Math.random() * cats.length)];
+  const items = ITEMS[cat];
+  secret = items[Math.floor(Math.random() * items.length)];
+  questionsLeft = 20;
+  currentScore = 0;
+  gameStarted = true;
+
+  document.getElementById('remaining').textContent = 20;
+  document.getElementById('category').textContent = cat;
+  document.getElementById('score').textContent = 0;
+  document.getElementById('startArea').classList.add('hidden');
+  document.getElementById('questionArea').classList.remove('hidden');
+  document.getElementById('resultArea').classList.add('hidden');
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('qInput').value = '';
+  document.getElementById('qInput').focus();
+  addLog('AI', `${cat}の中からアイテムを選びました。20問以内に当ててください！`, 'blue');
+  renderHistory();
+}
+
+function matchAttr(q) {
+  const lq = q.toLowerCase();
+  for (const [attr, keywords] of Object.entries(KEY_WORDS)) {
+    if (keywords.some(k => lq.includes(k))) {
+      return attr;
+    }
+  }
+  return null;
+}
+
+function getAnswer(attr) {
+  if (!secret || !(attr in secret.attrs)) return 'わかりません (Maybe)';
+  const val = secret.attrs[attr];
+  if (val === 1) return 'はい (Yes)';
+  if (val === 0) return 'いいえ (No)';
+  return 'わかりません (Maybe)';
+}
+
+function askQuestion() {
+  if (!gameStarted || questionsLeft <= 0) return;
+  const q = document.getElementById('qInput').value.trim();
+  if (!q) return;
+
+  addLog('あなた', q, 'gray');
+  document.getElementById('qInput').value = '';
+
+  const attr = matchAttr(q);
+  let answer;
+  if (attr) {
+    answer = getAnswer(attr);
+  } else {
+    answer = 'わかりません (Maybe)';
+  }
+
+  questionsLeft--;
+  document.getElementById('remaining').textContent = questionsLeft;
+  addLog('AI', answer, answer.startsWith('はい') ? 'green' : answer.startsWith('いいえ') ? 'red' : 'yellow');
+
+  if (questionsLeft <= 0) {
+    addLog('AI', 'ゲームオーバー！質問を使い果たしました。', 'red');
+    endGame(false);
+  }
+}
+
+function guessAnswer() {
+  if (!gameStarted) return;
+  const ans = prompt('答えは何ですか？');
+  if (!ans) return;
+  if (ans.trim() === secret.name) {
+    const pts = questionsLeft * 5 + 10;
+    currentScore = pts;
+    document.getElementById('score').textContent = pts;
+    addLog('あなた', `「${ans}」と答えました！`, 'purple');
+    addLog('AI', `正解！ 「${secret.name}」でした！ ${pts}ポイント獲得！`, 'green');
+    endGame(true, pts);
+  } else {
+    addLog('あなた', `「${ans}」と答えました`, 'purple');
+    addLog('AI', '不正解です。続けてください。', 'red');
+    questionsLeft--;
+    document.getElementById('remaining').textContent = questionsLeft;
+    if (questionsLeft <= 0) endGame(false);
+  }
+}
+
+function giveUp() {
+  if (!gameStarted) return;
+  addLog('AI', `正解は「${secret.name}」でした！`, 'yellow');
+  endGame(false);
+}
+
+function endGame(won, pts) {
+  gameStarted = false;
+  document.getElementById('questionArea').classList.add('hidden');
+  document.getElementById('resultArea').classList.remove('hidden');
+
+  const result = document.getElementById('resultMsg');
+  const rev = document.getElementById('answerReveal');
+  if (won) {
+    result.textContent = `正解！ 🎉 ${pts}ポイント`;
+    result.className = 'text-2xl font-bold text-green-400 mb-2';
+  } else {
+    result.textContent = '残念... ゲームオーバー';
+    result.className = 'text-2xl font-bold text-red-400 mb-2';
+  }
+  rev.textContent = `正解: ${secret.name} (${20 - questionsLeft}問使用)`;
+
+  history.unshift({ name: secret.name, won, questions: 20 - questionsLeft, pts: pts || 0, date: new Date().toLocaleDateString('ja-JP') });
+  if (history.length > 10) history = history.slice(0, 10);
+  localStorage.setItem('20q_history', JSON.stringify(history));
+  renderHistory();
+}
+
+function renderHistory() {
+  const el = document.getElementById('history');
+  const noEl = document.getElementById('noHistory');
+  if (history.length === 0) { noEl.classList.remove('hidden'); el.innerHTML = ''; return; }
+  noEl.classList.add('hidden');
+  el.innerHTML = history.map(h =>
+    `<div class="flex justify-between items-center py-1 border-b border-gray-700">
+      <span>${h.date} 「${h.name}」</span>
+      <span class="${h.won ? 'text-green-400' : 'text-red-400'}">${h.won ? `正解(${h.questions}問・${h.pts}pt)` : `失敗(${h.questions}問)`}</span>
+    </div>`
+  ).join('');
+}
+
+function addLog(who, msg, color) {
+  const colors = { blue:'text-blue-400', gray:'text-gray-300', green:'text-green-400', red:'text-red-400', yellow:'text-yellow-400', purple:'text-purple-400' };
+  const el = document.getElementById('log');
+  el.innerHTML += `<div class="bg-gray-800 rounded px-3 py-2 text-sm">
+    <span class="font-bold ${colors[color] || 'text-white'}">${who}: </span>
+    <span class="text-gray-200">${msg}</span>
+  </div>`;
+  el.scrollTop = el.scrollHeight;
+}
+
+document.getElementById('qInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') askQuestion();
+});
+
+renderHistory();
+</script>
+</body>
+</html>
